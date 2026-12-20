@@ -52,6 +52,12 @@ $userRole    = $_SESSION['role'] ?? 'karyawan';
                     <span>Laporan Keuangan</span>
                 </a>
             </li>
+            <li class="nav-item">
+                <a href="pengguna.php" class="<?= ($currentPage === 'pengguna.php') ? 'active' : '' ?>">
+                    <i class="bi bi-person-gear"></i>
+                    <span>Manajemen Pengguna</span>
+                </a>
+            </li>
             <?php endif; ?>
         </ul>
     </div>

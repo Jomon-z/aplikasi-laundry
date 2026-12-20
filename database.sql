@@ -20,6 +20,20 @@ INSERT INTO `users` (`id_user`, `nama`, `username`, `password`, `role`) VALUES
 (2, 'Staf Karyawan', 'karyawan', '$2y$10$Oa55J2USUEQnWyQbwWWCP.jDI1rOnvkQYMJhbg3HzuCb8tJ5SbmJ6', 'karyawan')
 ON DUPLICATE KEY UPDATE `username` = VALUES(`username`);
 
+-- 1b. Tabel Sesi Login Pengguna
+CREATE TABLE IF NOT EXISTS `user_sessions` (
+  `id_sesi` VARCHAR(128) NOT NULL,
+  `id_user` INT NOT NULL,
+  `login_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `last_activity` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `ip_address` VARCHAR(45) NULL,
+  `user_agent` VARCHAR(255) NULL,
+  PRIMARY KEY (`id_sesi`),
+  KEY `idx_sesi_user` (`id_user`),
+  KEY `idx_sesi_activity` (`last_activity`),
+  CONSTRAINT `fk_sesi_user` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 2. Tabel Pelanggan
 CREATE TABLE IF NOT EXISTS `pelanggan` (
   `id_pelanggan` VARCHAR(25) PRIMARY KEY,
