@@ -82,6 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hashBaru = password_hash($passwordBaru, PASSWORD_BCRYPT);
             $stmtUpd  = $pdo->prepare("UPDATE users SET password = ? WHERE id_user = ?");
             $stmtUpd->execute([$hashBaru, $_SESSION['reset_user_id']]);
+            hapusSesiUser($pdo, (int)$_SESSION['reset_user_id']);
 
             clearResetSession();
             header("Location: login.php?reset=sukses");
