@@ -18,12 +18,92 @@ try {
     die("Koneksi Database Gagal: " . $e->getMessage());
 }
 
+// Tabel sesi login dibuat otomatis agar database yang sudah berjalan tetap mendukung manajemen sesi.
+$pdo->exec("
+    CREATE TABLE IF NOT EXISTS `user_sessions` (
+        `id_sesi` VARCHAR(128) NOT NULL,
+        `id_user` INT NOT NULL,
+        `login_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `last_activity` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        `ip_address` VARCHAR(45) NULL,
+        `user_agent` VARCHAR(255) NULL,
+        PRIMARY KEY (`id_sesi`),
+        KEY `idx_sesi_user` (`id_user`),
+        KEY `idx_sesi_activity` (`last_activity`),
+        CONSTRAINT `fk_sesi_user` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+");
+
+// Catat sesi login aktif pengguna
+function catatSesiLogin($pdo, $idUser) {
+    // Bersihkan catatan sesi lama agar tabel tidak menumpuk.
+    $pdo->exec("DELETE FROM user_sessions WHERE last_activity < DATE_SUB(NOW(), INTERVAL 7 DAY)");
+    $stmt = $pdo->prepare("
+        INSERT INTO user_sessions (id_sesi, id_user, login_at, last_activity, ip_address, user_agent)
+        VALUES (?, ?, NOW(), NOW(), ?, ?)
+        ON DUPLICATE KEY UPDATE
+            id_user = VALUES(id_user),
+            login_at = NOW(),
+            last_activity = NOW(),
+            ip_address = VALUES(ip_address),
+            user_agent = VALUES(user_agent)
+    ");
+    $stmt->execute([
+        session_id(),
+        $idUser,
+        $_SERVER['REMOTE_ADDR'] ?? '',
+        substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255),
+    ]);
+}
+
+// Hapus catatan sesi login tertentu (default: sesi saat ini)
+function hapusSesiLogin($pdo, $idSesi = null) {
+    $idSesi = $idSesi ?? session_id();
+    if ($idSesi === '') {
+        return;
+    }
+    $pdo->prepare("DELETE FROM user_sessions WHERE id_sesi = ?")->execute([$idSesi]);
+}
+
+// Hapus semua sesi login milik satu pengguna
+function hapusSesiUser($pdo, $idUser) {
+    $pdo->prepare("DELETE FROM user_sessions WHERE id_user = ?")->execute([$idUser]);
+}
+
+// Token CSRF untuk form pengelolaan pengguna
+function csrfToken() {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function validasiCsrf() {
+    $token = $_POST['csrf_token'] ?? '';
+    if (!is_string($token) || !hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
+        http_response_code(400);
+        exit('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+    }
+}
+
 // Cek autentikasi
 function cekLogin() {
-    if (empty($_SESSION['user_id'])) {
+    global $pdo;
+    if (empty($_SESSION['user_id']) || session_id() === '') {
         header("Location: login.php");
         exit;
     }
+
+    $stmt = $pdo->prepare("SELECT 1 FROM user_sessions WHERE id_sesi = ? AND id_user = ? LIMIT 1");
+    $stmt->execute([session_id(), $_SESSION['user_id']]);
+    if (!$stmt->fetchColumn()) {
+        $_SESSION = [];
+        session_destroy();
+        header("Location: login.php");
+        exit;
+    }
+
+    $pdo->prepare("UPDATE user_sessions SET last_activity = NOW() WHERE id_sesi = ?")->execute([session_id()]);
 }
 
 // Cek otorisasi role Owner
