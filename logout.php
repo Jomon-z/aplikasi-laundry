@@ -1,6 +1,8 @@
 <?php
 require_once 'koneksi.php';
 
+hapusSesiLogin($pdo);
+
 $_SESSION = [];
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();
